@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dairy Craft — Fresh Yogurt Cups</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-rose-50/40 text-slate-800 font-sans">
+  <nav class="bg-rose-900 text-white px-6 py-4 flex justify-between items-center sticky top-0 z-10 shadow">
+    <h1 class="text-xl font-bold tracking-wide">🥣 DAIRY CRAFT YOGURT</h1>
+    <a href="fulfillment.html" class="text-xs bg-rose-700 hover:bg-rose-600 px-3 py-1.5 rounded">
+      ระบบหลังบ้าน (Pick & Pack) →
+    </a>
+  </nav>
+
+  <header class="bg-gradient-to-r from-rose-900 to-pink-800 text-white py-12 px-6 text-center">
+    <h2 class="text-3xl md:text-4xl font-bold mb-2">โยเกิร์ตถ้วยโฮมเมดสดใหม่ 2 รสชาติ</h2>
+    <p class="text-rose-100 max-w-xl mx-auto text-sm md:text-base">
+      ผลิตสดใหม่วันต่อวัน เนื้อเนียนเข้มข้น พร้อมจัดส่งแบบควบคุมความเย็นถึงหน้าบ้าน
+    </p>
+  </header>
+
+  <main class="max-w-4xl mx-auto py-10 px-6">
+    <div class="flex justify-between items-center mb-6">
+      <h3 class="text-xl font-bold border-l-4 border-rose-700 pl-3">เลือกโยเกิร์ตถ้วย (2 SKUs)</h3>
+      <button type="button" onclick="syncStock()" class="text-xs bg-white border border-rose-200 hover:bg-rose-50 px-3 py-1.5 rounded-lg text-rose-800">
+        🔄 อัปเดตสต็อกล่าสุด
+      </button>
+    </div>
+
+    <div id="product-list" class="grid md:grid-cols-2 gap-6 mb-12"></div>
+
+    <section class="bg-white p-6 md:p-8 rounded-xl shadow border border-rose-100 max-w-2xl mx-auto">
+      <h3 class="text-xl font-bold mb-4 text-rose-900">สรุปรายการสั่งซื้อและที่อยู่จัดส่ง</h3>
+      <div id="cart-summary" class="bg-rose-50 p-4 rounded-lg mb-5 text-sm space-y-1">
+        <p class="text-slate-500">ยังไม่ได้เลือกสินค้า (กดปุ่ม + เพิ่มลงตะกร้าด้านบน)</p>
+      </div>
+
+      <form id="order-form" class="space-y-4">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">ชื่อ-นามสกุล ผู้รับ</label>
+            <input type="text" id="customerName" required placeholder="เช่น นางสาวใจดี มีสุข"
+              class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">เบอร์โทรศัพท์</label>
+            <input type="tel" id="phone" required placeholder="08X-XXX-XXXX"
+              class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">ที่อยู่จัดส่ง</label>
+          <textarea id="address" required rows="2" placeholder="บ้านเลขที่ ซอย ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด"
+            class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="w-1/2">
+          <label class="block text-sm font-medium mb-1">รหัสไปรษณีย์</label>
+          <input type="text" id="postalCode" required maxlength="5" placeholder="10260"
+            class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" id="submit-btn"
+          class="w-full bg-rose-800 hover:bg-rose-700 text-white font-semibold py-3 rounded-lg transition">
+          ยืนยันการสั่งซื้อ (บันทึกเข้า Google Sheet)
+        </button>
+      </form>
+      <p id="status-msg" class="mt-4 text-center text-sm font-medium"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const cart = {};
+    const liveStock = {};
+    PRODUCTS.forEach(p => (liveStock[p.sku] = p.initialStock));
+
+    async function syncStock() {
+      if (!API_URL || API_URL.includes('YOUR_APPS_SCRIPT')) return;
+      try {
+        const res = await fetch(`${API_URL}?action=products`);
+        const json = await res.json();
+        if (json.data) {
+          json.data.forEach(row => {
+            if (row.SKU && row.Stock !== undefined) {
+              liveStock[row.SKU] = Number(row.Stock);
+            }
+          });
+          renderProducts();
+        }
+      } catch (e) {
+        console.warn('ใช้ค่าสต็อกเริ่มต้น');
+      }
+    }
+
+    function renderProducts() {
+      const container = document.getElementById('product-list');
+      container.innerHTML = PRODUCTS.map(p => {
+        const stock = liveStock[p.sku] ?? p.initialStock;
+        return `
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <img src="${p.image}" alt="${p.name}" class="w-full h-48 object-cover" />
+          <div class="p-5 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-mono bg-rose-50 text-rose-800 px-2 py-0.5 rounded font-semibold">${p.sku}</span>
+                <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">คงเหลือ: ${stock} ถ้วย</span>
+              </div>
+              <h4 class="font-bold text-lg mt-2">${p.name}</h4>
+              <p class="text-xs text-slate-500 mt-1">${p.desc} (${p.weight})</p>
+            </div>
+            <div class="mt-5 flex items-center justify-between">
+              <span class="text-xl font-bold text-rose-800">฿${p.price}</span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="updateCart('${p.sku}', -1)" class="w-8 h-8 bg-slate-200 rounded font-bold">-</button>
+                <span id="qty-${p.sku}" class="w-6 text-center text-sm font-semibold">${cart[p.sku] || 0}</span>
+                <button type="button" onclick="updateCart('${p.sku}', 1)" class="w-8 h-8 bg-rose-800 text-white rounded font-bold">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `}).join('');
+    }
+
+    function updateCart(sku, delta) {
+      const maxStock = liveStock[sku] ?? 99;
+      const next = (cart[sku] || 0) + delta;
+      if (next > maxStock) return alert(`สินค้า ${sku} มีคงเหลือสูงสุด ${maxStock} ถ้วย`);
+      cart[sku] = Math.max(0, next);
+      document.getElementById(`qty-${sku}`).textContent = cart[sku];
+      renderCartSummary();
+    }
+
+    function renderCartSummary() {
+      const summary = document.getElementById('cart-summary');
+      let totalQty = 0, totalPrice = 0, lines = [];
+      PRODUCTS.forEach(p => {
+        const qty = cart[p.sku] || 0;
+        if (qty > 0) {
+          totalQty += qty;
+          totalPrice += qty * p.price;
+          lines.push(`<div>• ${p.sku} (${p.name}) x <b>${qty}</b> ถ้วย = ฿${qty * p.price}</div>`);
+        }
+      });
+      if (totalQty === 0) {
+        summary.innerHTML = '<p class="text-slate-500">ยังไม่ได้เลือกสินค้า</p>';
+      } else {
+        summary.innerHTML = lines.join('') + `<div class="pt-2 mt-2 border-t border-rose-200 font-bold">รวมทั้งหมด ${totalQty} ถ้วย — ยอดสุทธิ ฿${totalPrice}</div>`;
+      }
+    }
+
+    document.getElementById('order-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const skuItems = [];
+      const items = [];
+      let qtyTotal = 0, totalPrice = 0;
+
+      PRODUCTS.forEach(p => {
+        const q = cart[p.sku] || 0;
+        if (q > 0) {
+          skuItems.push(`${p.sku} (x${q})`);
+          items.push({ sku: p.sku, qty: q });
+          qtyTotal += q;
+          totalPrice += q * p.price;
+        }
+      });
+
+      if (qtyTotal === 0) return alert('กรุณาเลือกโยเกิร์ตอย่างน้อย 1 ถ้วย');
+
+      const btn = document.getElementById('submit-btn');
+      const msg = document.getElementById('status-msg');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึกข้อมูล...';
+
+      const payload = {
+        action: 'createOrder',
+        customerName: document.getElementById('customerName').value,
+        phone: document.getElementById('phone').value,
+        address: document.getElementById('address').value,
+        postalCode: document.getElementById('postalCode').value,
+        skuList: skuItems.join(', '),
+        items,
+        qtyTotal,
+        totalPrice
+      };
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        msg.className = 'mt-4 text-center text-sm font-bold text-emerald-700';
+        msg.textContent = `สั่งซื้อสำเร็จ! รหัสคำสั่งซื้อของคุณคือ ${result.orderId}`;
+        e.target.reset();
+        Object.keys(cart).forEach(k => { cart[k] = 0; });
+        renderCartSummary();
+        await syncStock();
+      } catch (err) {
+        msg.className = 'mt-4 text-center text-sm font-bold text-red-600';
+        msg.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อ Google Sheet';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ยืนยันการสั่งซื้อ (บันทึกเข้า Google Sheet)';
+      }
+    });
+
+    renderProducts();
+    syncStock();
+  </script>
+</body>
+</html>
